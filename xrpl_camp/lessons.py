@@ -2783,6 +2783,17 @@ def _run_reserve_inner(*, dry_run: bool, json_output: bool) -> int:
             doc = {
                 "ok": True,
                 "simulated": True,
+                # 1.5.3 #33: key parity with the live doc below, which always
+                # carries `reserve_measured`. False here (never True) is the
+                # unambiguous reading: `--simulate` makes NO network calls, so
+                # nothing was actually measured on a live ledger — these
+                # numbers are precomputed example deltas (see
+                # `_simulated_reserve_moves`), not an observation. Reading
+                # `simulated=True` together with `reserve_measured=True` would
+                # invite a caller to trust a canned number as a live reading;
+                # `reserve_measured=False` forces them to look at `simulated`
+                # to see why, same as the live `not_yet_visible` case.
+                "reserve_measured": False,
                 "address": _own_address(None) or "rSimulatedCampAccount",
                 "network": network,
                 "endpoint": url,
@@ -2876,14 +2887,20 @@ def _run_reserve_inner(*, dry_run: bool, json_output: bool) -> int:
         and int(mint_move.owner_count_before) > 0
         and int(mint_move.balance_delta) < 0
     )
-    not_yet_visible = int(mint_move.reserve_delta) == 0 and not shared_page
+    # A zero reserve_delta is expected (not a stale read) when the token
+    # shared an existing NFT page (`shared_page`); otherwise a zero delta
+    # means the ledger read just did not show the move yet (1.5.3 #33: this
+    # used to be checked for the mint leg only, so a mint that correctly
+    # showed its lock but a burn read that missed the release reported a
+    # clean "reserve returned" instead of flagging the stale burn read).
+    mint_not_yet_visible = int(mint_move.reserve_delta) == 0 and not shared_page
     _print_reserve_step(
         "Step 1: Mint NFT (NFTokenMint)",
         mint_move,
         network=network,
         simulated=False,
         shared_page=shared_page,
-        not_yet_visible=not_yet_visible,
+        not_yet_visible=mint_not_yet_visible,
     )
 
     token_id = str(mint_move.nftoken_id or "").strip()
@@ -2934,15 +2951,17 @@ def _run_reserve_inner(*, dry_run: bool, json_output: bool) -> int:
         err = _burn_failed_error(token_id, exc)
         return fail_reserve(err)
 
+    burn_not_yet_visible = int(burn_move.reserve_delta) == 0 and not shared_page
     _print_reserve_step(
         "Step 2: Burn NFT (NFTokenBurn)",
         burn_move,
         network=network,
         simulated=False,
         shared_page=shared_page,
-        not_yet_visible=not_yet_visible,
+        not_yet_visible=burn_not_yet_visible,
     )
 
+    not_yet_visible = mint_not_yet_visible or burn_not_yet_visible
     total_fees = abs(mint_move.balance_delta + burn_move.balance_delta)
     if shared_page:
         console.print(
@@ -2951,10 +2970,24 @@ def _run_reserve_inner(*, dry_run: bool, json_output: bool) -> int:
             "The token went into an NFT page your account already had, so no new "
             "reserve was needed (a page holds up to 32 tokens).",
         )
-    elif not_yet_visible:
+    elif mint_not_yet_visible and burn_not_yet_visible:
+        console.print(
+            "\n  [yellow]Note:[/yellow] The ledger read after the mint did not show it "
+            "yet, and the read after the burn did not show it either, so the "
+            "reserve change could not be measured this time; the transaction "
+            "links show what happened.",
+        )
+    elif mint_not_yet_visible:
         console.print(
             "\n  [yellow]Note:[/yellow] The ledger read after the mint did not show it "
             "yet, so the reserve change could not be measured this time; the "
+            "transaction link shows what happened.",
+        )
+    elif burn_not_yet_visible:
+        console.print(
+            "\n  [yellow]Note:[/yellow] The mint's reserve lock showed correctly, but "
+            "the ledger read after the burn did not show the release yet, so the "
+            "reserve change could not be fully measured this time; the "
             "transaction link shows what happened.",
         )
     else:

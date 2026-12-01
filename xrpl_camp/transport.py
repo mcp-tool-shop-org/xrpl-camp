@@ -2491,14 +2491,26 @@ class ReserveMove:
         return -(self.spendable_delta - self.balance_delta)
 
 
-def _nft_unresolved_hint(txid: str = "", account: str = "", url: str = "") -> str:
-    """Actionable hint when an NFT mint or burn submission is unresolved."""
+def _nft_unresolved_hint(
+    txid: str = "", account: str = "", url: str = "", *, operation: str = "mint",
+) -> str:
+    """Actionable hint when an NFT mint or burn submission is unresolved.
+
+    `operation` is ``"mint"`` or ``"burn"`` — the two legs of
+    ``xrpl-camp reserve`` (1.5.3 #33). They need DIFFERENT wording: a mint
+    whose outcome is unknown risks minting a SECOND NFT if repeated, but a
+    burn whose outcome is unknown may simply have already settled (the token
+    is gone and the reserve is back) — saying "that could mint a second NFT"
+    on the burn leg is both wrong (nothing mints there) and confusing.
+    """
     clean_txid = str(txid or "").strip()
+    is_burn = operation == "burn"
+    if is_burn:
+        lead = "Do NOT run reserve again yet — the burn may have already settled"
+    else:
+        lead = "Do NOT run reserve again — that could mint a second NFT"
     if clean_txid:
-        return (
-            "Do NOT run reserve again — that could mint a second NFT. "
-            f"Look it up first with 'xrpl-camp verify --tx {clean_txid}'."
-        )
+        return f"{lead}. Look it up with 'xrpl-camp verify --tx {clean_txid}'."
     addr = str(account or "").strip()
     link = explorer_account_url_for(addr, url) if addr else ""
     if link:
@@ -2507,20 +2519,29 @@ def _nft_unresolved_hint(txid: str = "", account: str = "", url: str = "") -> st
         where = f"for {addr} on the testnet explorer"
     else:
         where = "on the testnet explorer"
+    if is_burn:
+        return (
+            f"{lead}. This outcome can't be looked up by hash; check your "
+            f"account's NFTs {where} — if the token is gone, the burn landed "
+            "and the reserve was released."
+        )
     return (
-        "Do NOT run reserve again — that could mint a second NFT. "
-        "This outcome can't be looked up by hash; check your account's NFTs "
-        f"{where} before running 'xrpl-camp reserve' again."
+        f"{lead}. This outcome can't be looked up by hash; check your "
+        f"account's NFTs {where} before running 'xrpl-camp reserve' again."
     )
 
 
-def _submit_signed(tx, wallet, url: str):
+def _submit_signed(tx, wallet, url: str, *, operation: str = "mint"):
     """Autofill, sign and submit `tx`; return the validated result dict.
 
     Shares the failure contract of :func:`send_memo_payment` — a lapsed
     validity window is resolved by LOOKING THE TRANSACTION UP, never by
     guessing, and never by reporting an unresolved submission as safe to run
     again.
+
+    `operation` ("mint" or "burn") is threaded through to
+    :func:`_nft_unresolved_hint` so an unresolved burn never tells the
+    learner it "could mint a second NFT" (1.5.3 #33).
     """
     from xrpl.clients import JsonRpcClient
     from xrpl.transaction import autofill_and_sign, submit_and_wait
@@ -2550,7 +2571,9 @@ def _submit_signed(tx, wallet, url: str):
             match = _LAPSE_RE.search(str(e))
             if match and not last_ledger:
                 last_ledger = int(match.group(2))
-            return _resolve_submitted_tx(txid, last_ledger, url, account=account)
+            return _resolve_submitted_tx(
+                txid, last_ledger, url, account=account, operation=operation,
+            )
         failure = _submission_failure(e, url, txid, last_ledger, 0)
         if isinstance(failure, XRPLSubmissionUnresolved):
             effective_txid = failure.txid or txid
@@ -2558,7 +2581,9 @@ def _submit_signed(tx, wallet, url: str):
                 failure.error.message,
                 txid=effective_txid,
                 last_ledger=failure.last_ledger or last_ledger,
-                hint=_nft_unresolved_hint(effective_txid, account=account, url=url),
+                hint=_nft_unresolved_hint(
+                    effective_txid, account=account, url=url, operation=operation,
+                ),
                 detail=failure.error.detail,
             ) from e
         raise failure from e
@@ -2572,6 +2597,7 @@ def _submit_signed(tx, wallet, url: str):
             last_ledger,
             url,
             account=account,
+            operation=operation,
         )
     if engine_result != "tesSUCCESS":
         raise _engine_failure(engine_result)
@@ -2586,6 +2612,7 @@ def _resolve_submitted_tx(
     url: str,
     *,
     account: str = "",
+    operation: str = "mint",
 ) -> dict:
     """Resolve a submission response that returned without ``TransactionResult``.
 
@@ -2595,6 +2622,9 @@ def _resolve_submitted_tx(
     non-``tesSUCCESS`` code, or raise :class:`XRPLSubmissionUnresolved` when
     there is no hash, the lookup fails, the transaction is not found, or it is
     not yet validated.
+
+    `operation` ("mint" or "burn") picks the right hint wording — see
+    :func:`_nft_unresolved_hint`.
     """
     if not txid:
         raise XRPLSubmissionUnresolved(
@@ -2602,11 +2632,11 @@ def _resolve_submitted_tx(
             "hash, so xrpl-camp cannot look up whether it landed on the ledger.",
             txid="",
             last_ledger=last_ledger,
-            hint=_nft_unresolved_hint("", account=account, url=url),
+            hint=_nft_unresolved_hint("", account=account, url=url, operation=operation),
             detail=f"submit without TransactionResult or hash at {url}",
         )
 
-    hint = _nft_unresolved_hint(txid, account=account, url=url)
+    hint = _nft_unresolved_hint(txid, account=account, url=url, operation=operation)
     try:
         response, looked_up = _fetch_tx(txid, url)
     except XRPLTransportError as lookup_err:
@@ -2780,6 +2810,7 @@ def mint_nft(
                     uri=_to_hex(uri)),
         wallet,
         url,
+        operation="mint",
     )
     after = _spendable_detail(wallet.address, url)
     return _reserve_move(result, before, after, _minted_nftoken_id(result))
@@ -2804,6 +2835,7 @@ def burn_nft(seed: str, nftoken_id: str, url: str | None = None) -> ReserveMove:
         NFTokenBurn(account=wallet.address, nftoken_id=str(nftoken_id)),
         wallet,
         url,
+        operation="burn",
     )
     after = _spendable_detail(wallet.address, url)
     return _reserve_move(result, before, after, str(nftoken_id))
