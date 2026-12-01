@@ -120,6 +120,8 @@ Two details worth knowing, because both are easy to get wrong:
 
 Offline verification remains the default and makes no network calls, so it still works on a plane or a locked-down classroom machine.
 
+`proof verify --online --json` prints both `"valid"` and `"verified"`, and a script should not treat them as the same question. `"valid"` means "the hash holds and the ledger did not contradict it" — it stays `true` even when the ledger could not confirm the pack (`unknown`, a Testnet reset, an unconfirmed history claim). `"verified"` means the ledger actually said `confirmed`: it is `true` only then, `false` for every other online outcome, and omitted entirely when `--online` was not passed. See [the proof pack handbook](https://mcp-tool-shop-org.github.io/xrpl-camp/handbook/proof-pack/) for the full table.
+
 ## Dry-Run Mode
 
 ```bash
