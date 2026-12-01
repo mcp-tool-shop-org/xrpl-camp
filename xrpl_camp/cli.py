@@ -996,6 +996,13 @@ def proof_verify(
             "sha256": pack.get("sha256", ""),
             "message": message,
         }
+        if online:
+            # Default to False: this is the final document for an invalid
+            # pack (never reaches the ledger, see the `not valid` exit
+            # below), and the honest starting point for a valid one that
+            # has not been confirmed yet. `_verify_online` overwrites this
+            # once the ledger's verdict is known.
+            result["verified"] = False
         if not (online and valid):
             print(json_mod.dumps(result, indent=2))
         # Otherwise the online path prints ONE document with `result` folded
@@ -1040,6 +1047,22 @@ def proof_verify(
 def _posix_path(path: Path) -> str:
     """Format `path` with forward slashes so output is identical across OSes."""
     return path.as_posix().replace("\\", "/")
+
+
+def _verified_flag(valid: bool, summary: dict | None) -> bool:
+    """`verified` for `proof verify --online --json`: true ONLY when the hash
+    holds AND the ledger itself said `confirmed` (1.6.x).
+
+    Deliberately stricter than `valid`, which has meant "not contradicted"
+    since 1.4.2 and keeps meaning that -- a pack the ledger could not
+    confirm (`unknown`, `ledger_history_gone`, `history_unconfirmed`,
+    `nothing_to_check`) is still `valid`, but it is never `verified`. A
+    pack whose own hash does not hold (`valid` is False, so there is no
+    `summary` to check) is never `verified` either.
+    """
+    from xrpl_camp.proof_pack import SUMMARY_CONFIRMED
+
+    return bool(valid and summary and summary.get("status") == SUMMARY_CONFIRMED)
 
 
 def _online_message(pack: dict, online_note: str) -> str:
@@ -1250,6 +1273,11 @@ def _verify_online(
         doc["message"] = online_msg
         if online_status == SUMMARY_CONTRADICTED:
             doc["valid"] = False
+        # "verified" is narrower than "valid": true only when the ledger
+        # itself said "confirmed". unknown/ledger_history_gone/
+        # history_unconfirmed/nothing_to_check all stay `valid` (1.4.2's
+        # meaning, unchanged) but are never `verified` (1.6.x).
+        doc["verified"] = _verified_flag(True, summary)
         doc["recorded"] = recorded
         if record_skipped:
             doc["record_skipped"] = record_skipped
@@ -1517,6 +1545,13 @@ def _verify_folder(
                         )
                     ),
                     **({"online": summary} if check_online else {}),
+                    # Present whenever --online was passed (true only for a
+                    # pack whose hash holds AND the ledger said "confirmed";
+                    # false for a tampered pack, a contradicted/unknown/
+                    # history-gone/unconfirmed/nothing-to-check verdict, or a
+                    # pack --dry-run never actually sent to the ledger).
+                    # Omitted entirely on a fully offline folder run.
+                    **({"verified": _verified_flag(valid, summary)} if online else {}),
                 }
                 for path, valid, message, pack, summary in results
             ],

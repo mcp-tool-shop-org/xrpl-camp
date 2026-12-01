@@ -79,6 +79,8 @@ With `--json`, a file or a folder prints exactly one JSON document, and progress
 
 **`valid` means "not contradicted". It does not mean "verified".** `valid` is `false` only when the hash does not match or the ledger contradicts the pack. It stays `true` whenever the ledger could not confirm the pack: an unreachable endpoint (`unknown`), ledger history gone, or history unconfirmed. To know that the ledger confirmed every lesson, read the exit code (`0`) or `online.status` (`confirmed`). Do not read `valid` alone: a pack with made-up transactions can be `"valid": true` with exit code 3.
 
+`"verified"` says that directly, next to `"valid"`, for a single file and for each pack in a folder's `"packs"` array. It is `true` only when `--online` ran and the ledger answered `confirmed` (and the hash held — a tampered pack is never `"verified": true`). It is `false` for `contradicted` (where `"valid"` is also `false`) and for `unknown`, `ledger_history_gone`, `history_unconfirmed`, and `nothing_to_check` (which stay `"valid": true`) — so `"verified"` is the field to read when "the ledger actually confirmed this" is the question. Run `proof verify` **without** `--online` and the key is **omitted** entirely, rather than printing a `false` that would misreport "not checked" as "checked and failed".
+
 A pack in a newer format than this version knows (`xrpl-camp-proof-pack-v*`) is still checked: its hash is verified, and the output says the version is unknown.
 
 ## Verification receipts (`--record`)
