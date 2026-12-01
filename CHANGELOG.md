@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2026-12-01
+
+- feat(cli): add verified boolean to proof verify --json (#42) (#45)
+- fix(reserve): mint/burn unresolved hints, simulate reserve_measured parity, and burn visibility (#33) (#46)
+
 ## [1.6.0] - 2026-11-13
 
 Testnet and Devnet are wiped on 2026-11-25. This release is for that: a proof
