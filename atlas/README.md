@@ -1,23 +1,18 @@
 # xrpl-camp: how it works
 
-Mapped at 2026-11-13 from commit f76a594 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit e6d7987 by Atlas 1.28.0.
 
 ## What this is
 
-7 parts, mostly Python (40 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 4 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.
+7 parts, mostly Python (42 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 4 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.
 
-## What changed since 2026-11-13 (c10abfb)
+## What changed since 2026-11-13 (f76a594)
 
-- scripts/check_bundle.py is now also read by docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh.
-- docs/receipts/1.6.0-live-check/npm-release/README.md is new and belongs to no part, so atlas check fails on it against the previous map.
-- docs/receipts/1.6.0-live-check/npm-release/checksums-1.6.0.txt is new and belongs to no part, so atlas check fails on it against the previous map.
-- docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh is new and belongs to no part, so atlas check fails on it against the previous map.
-- And 78 more new files that belong to no part.
-- 81 files added and 8 changed content, across 2 parts.
+Nothing structural changed since 2026-11-13; 2 files added and 11 changed content.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push touching 12 paths; or by hand. Runs scripts/check-versions.sh and scripts/verify.sh; checks bin/xrpl-camp.js, xrpl_camp/, scripts/ and 28 more.
+1. **CI.** On a pull request; on a push touching 12 paths; or by hand. Runs scripts/check-versions.sh and scripts/verify.sh; checks bin/xrpl-camp.js, xrpl_camp/, scripts/ and 30 more.
 2. **Publish.** When a tag matching `v*` is pushed; or by hand. On a tag push, it runs docker-entrypoint.sh, scripts/check_bundle.py, scripts/verify-pypi-publish.sh and 1 more; builds xrpl_camp/__main__.py; checks xrpl_camp/; packs LICENSE, README.md and pyproject.toml into an image.
 3. **Deploy site to GitHub Pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **Release (npm).** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-versions.sh.
@@ -56,7 +51,9 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-- **xrpl_camp/cli.py** and **xrpl_camp/proof_pack.py** changed together in 4 of 6 commits, inside the xrpl_camp part.
+- **xrpl_camp/lessons.py** and **xrpl_camp/transport.py** changed together in 4 of 6 commits, inside the xrpl_camp part.
+- **xrpl_camp/proof_pack.py** and **xrpl_camp/transport.py** changed together in 4 of 6 commits, inside the xrpl_camp part.
+- **xrpl_camp/cli.py** and **xrpl_camp/proof_pack.py** changed together in 4 of 7 commits, inside the xrpl_camp part.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
