@@ -87,9 +87,10 @@ jobs:
           fi
 
       - name: Verify the tag matches every version surface
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           bash scripts/check-versions.sh
           PKG=$(node -p "require('./package.json').version")
           if [ "v${PKG}" != "$TAG" ]; then
