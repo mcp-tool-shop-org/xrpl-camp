@@ -36,64 +36,62 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 81,
-      "changed": 8,
+      "added": 2,
+      "assigned": 0,
+      "changed": 11,
       "moved": 0,
-      "parts": 2,
-      "removed": 0
+      "parts": 5,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "scripts/check_bundle.py is now also read by docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh.",
-        "subjects": [
-          "scripts/check_bundle.py",
-          "docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh"
-        ]
-      },
-      {
-        "kind": "unassigned",
-        "sentence": "docs/receipts/1.6.0-live-check/npm-release/README.md is new and belongs to no part, so atlas check fails on it against the previous map.",
-        "subjects": [
-          "docs/receipts/1.6.0-live-check/npm-release/README.md"
-        ]
-      },
-      {
-        "kind": "unassigned",
-        "sentence": "docs/receipts/1.6.0-live-check/npm-release/checksums-1.6.0.txt is new and belongs to no part, so atlas check fails on it against the previous map.",
-        "subjects": [
-          "docs/receipts/1.6.0-live-check/npm-release/checksums-1.6.0.txt"
-        ]
-      },
-      {
-        "kind": "unassigned",
-        "sentence": "docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh is new and belongs to no part, so atlas check fails on it against the previous map.",
-        "subjects": [
-          "docs/receipts/1.6.0-live-check/npm-release/harness/_run_npm160_linux.sh"
-        ]
-      },
-      {
-        "kind": "unassigned",
-        "sentence": "And 78 more new files that belong to no part.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "81 files added and 8 changed content, across 2 parts.",
+        "sentence": "Nothing structural changed since 2026-11-13; 2 files added and 11 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c10abfb7a17c3d5f8e38beac324d65bdeed0b5c2",
-      "generatedAt": "2026-11-13T12:47:37.588Z"
+      "commit": "f76a5949ef34e1d76d8e6603297fa9969c741650",
+      "generatedAt": "2026-11-13T13:43:42.816Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
+      "a": "xrpl_camp/lessons.py",
+      "b": "xrpl_camp/transport.py",
+      "either": 6,
+      "partLabels": [
+        "xrpl_camp",
+        "xrpl_camp"
+      ],
+      "parts": [
+        "xrpl_camp",
+        "xrpl_camp"
+      ],
+      "relation": "inside",
+      "shared": 4
+    },
+    {
+      "a": "xrpl_camp/proof_pack.py",
+      "b": "xrpl_camp/transport.py",
+      "either": 6,
+      "partLabels": [
+        "xrpl_camp",
+        "xrpl_camp"
+      ],
+      "parts": [
+        "xrpl_camp",
+        "xrpl_camp"
+      ],
+      "relation": "inside",
+      "shared": 4
+    },
+    {
       "a": "xrpl_camp/cli.py",
       "b": "xrpl_camp/proof_pack.py",
-      "either": 6,
+      "either": 7,
       "partLabels": [
         "xrpl_camp",
         "xrpl_camp"
@@ -111,9 +109,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "f76a5949ef34e1d76d8e6603297fa9969c741650",
+  "commit": "e6d79871bcc70226203ed818d978bb9ac5dade64",
   "defaultBranch": "main",
-  "derived": "7 parts, mostly Python (40 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 4 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.",
+  "derived": "7 parts, mostly Python (42 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 4 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.",
   "doors": [
     {
       "checks": [
@@ -123,7 +121,7 @@
         "tests/"
       ],
       "checksCount": 4,
-      "checksMore": 28,
+      "checksMore": 30,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [],
@@ -143,7 +141,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 28
+          "files": 30
         },
         {
           "boundary": "xrpl_camp",
@@ -383,7 +381,7 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.26.0",
+  "engine": "1.28.0",
   "generated": [
     {
       "place": ".github/freshness-report.md",
@@ -392,7 +390,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-11-13T13:43:42.816Z",
+  "generatedAt": "2026-12-05T18:47:28.921Z",
   "limits": [
     "1 import could not be resolved: `xrpl_camp/cli.py` imports a path built at run time.",
     "6 reads use paths built at run time and are not named here.",
@@ -424,10 +422,10 @@
   "startReason": "This path follows xrpl-camp (a command people run, from pyproject.toml) from its entry, since CI only checks code.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 36,
+  "testFiles": 38,
   "testedBy": {
     "bin": 0,
-    "xrpl_camp": 25
+    "xrpl_camp": 27
   },
   "testedCodeParts": 2,
   "unnamedWrites": 0,
