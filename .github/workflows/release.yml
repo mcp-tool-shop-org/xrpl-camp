@@ -41,7 +41,11 @@ concurrency:
 jobs:
   npm-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Headroom for the worst case: the binary wait is bounded at 20 min and the
+    # verify poll backs off for ~9 min; 30 could kill a slow-but-valid
+    # propagation mid-poll (the opposite of the v1.6.1 false-negative we are
+    # fixing). Normal runs still finish in a few minutes.
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write # OIDC. There is no NPM_TOKEN anywhere in this repo.
@@ -83,9 +87,10 @@ jobs:
           fi
 
       - name: Verify the tag matches every version surface
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           bash scripts/check-versions.sh
           PKG=$(node -p "require('./package.json').version")
           if [ "v${PKG}" != "$TAG" ]; then
@@ -94,50 +99,105 @@ jobs:
           fi
 
       - name: Wait for the release binaries this launcher will fetch
+        id: wait_binaries
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           # publish.yml builds three binaries + a checksums file onto the same
           # tag. The launcher resolves them at runtime, so publishing npm first
           # would advertise a version that cannot actually run.
+          #
+          # This step GATES the publish below two ways, deliberately redundant:
+          #   1. It exits non-zero on timeout, which stops the job here.
+          #   2. It records ready=true only on success; the publish and verify
+          #      steps carry `if: steps.wait_binaries.outputs.ready == 'true'`,
+          #      so publish cannot run on a failed/errored wait even if a future
+          #      edit adds continue-on-error or otherwise swallows the exit.
+          # v1.6.1 was published from a run that went red: a wait that erred
+          # must never fall through to `npm publish`.
           for attempt in $(seq 1 40); do
             COUNT=$(gh release view "$TAG" --json assets \
               --jq '[.assets[] | select(.name | startswith("xrpl-camp-"))] | length' \
               2>/dev/null || echo 0)
             if [ "${COUNT:-0}" -ge 3 ]; then
               echo "Release $TAG has $COUNT binaries. Proceeding."
+              echo "ready=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "Attempt ${attempt}/40: $TAG has ${COUNT:-0} binaries, waiting 30s..."
             sleep 30
           done
+          echo "ready=false" >> "$GITHUB_OUTPUT"
           echo "::error::Timed out waiting for $TAG binaries. npm was NOT published."
           echo "::error::Check publish.yml -- npx would fail for anyone installing this version."
           exit 1
 
-      - run: npm install
+      - name: Install the launcher's dependencies
+        if: steps.wait_binaries.outputs.ready == 'true'
+        run: npm install
 
       - name: Publish to npm (OIDC trusted publishing, no token)
-        run: npm publish --provenance --access public
-
-      - name: Verify npm actually serves this version
+        id: publish
+        if: steps.wait_binaries.outputs.ready == 'true'
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          EXPECTED="${TAG#v}"
+          # Idempotent publish: re-running the release on a tag that is already
+          # on npm must be a no-op, not an error. npm rejects republishing an
+          # existing version ("cannot publish over previously published
+          # version"), so a false-negative verify (see below) or a "Re-run
+          # failed jobs" after a partially-successful run would otherwise fail
+          # here with a SECOND, misleading error that hides the fact the
+          # version already shipped -- exactly how v1.6.1 ended up with a red
+          # run against a version that is live on npm. Check the registry
+          # first; publish only if this exact version is absent.
+          LIVE=$(npm view "@mcptoolshop/xrpl-camp@${EXPECTED}" version 2>/dev/null || true)
+          if [ "$LIVE" = "$EXPECTED" ]; then
+            echo "@mcptoolshop/xrpl-camp@${EXPECTED} is already on npm; skipping publish."
+            echo "published=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Provenance + OIDC trusted publishing, no token, unchanged.
+          npm publish --provenance --access public
+          echo "published=done" >> "$GITHUB_OUTPUT"
+
+      - name: Verify npm actually serves this version
+        if: steps.wait_binaries.outputs.ready == 'true'
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
           EXPECTED="${TAG#v}"
           # Same compensator as the PyPI side: a publish step can exit 0 while
           # the registry does not reflect it. The five-month gap this repo
           # carried was exactly that failure, unnoticed.
-          for attempt in $(seq 1 10); do
+          #
+          # The window here was 10 x 15s = 150s, which failed the v1.6.1 run
+          # even though the package HAD published: npm registry + CDN
+          # propagation can exceed 150s. Poll with incremental backoff for ~9
+          # minutes (the sleeps below sum to 550s) before declaring failure, so
+          # a correctly-published version is not reported as not-served.
+          SLEEPS="5 5 10 10 15 15 20 20 30 30 30 45 45 60 60 60 90"  # sum = 550s
+          attempt=0
+          for s in $SLEEPS; do
+            attempt=$((attempt + 1))
             LIVE=$(npm view "@mcptoolshop/xrpl-camp@${EXPECTED}" version 2>/dev/null || true)
             if [ "$LIVE" = "$EXPECTED" ]; then
-              echo "OK: npm serves @mcptoolshop/xrpl-camp@${LIVE}."
+              echo "OK: npm serves @mcptoolshop/xrpl-camp@${LIVE} (attempt ${attempt})."
               exit 0
             fi
-            echo "Attempt ${attempt}/10: npm does not serve ${EXPECTED} yet, waiting 15s..."
-            sleep 15
+            echo "Attempt ${attempt}: npm does not serve ${EXPECTED} yet, waiting ${s}s..."
+            sleep "$s"
           done
-          echo "::error::npm publish exited 0 but the registry does not serve ${EXPECTED}."
+          # One final check after the last sleep.
+          LIVE=$(npm view "@mcptoolshop/xrpl-camp@${EXPECTED}" version 2>/dev/null || true)
+          if [ "$LIVE" = "$EXPECTED" ]; then
+            echo "OK: npm serves @mcptoolshop/xrpl-camp@${LIVE} (final check)."
+            exit 0
+          fi
+          echo "::error::npm publish exited 0 but the registry does not serve ${EXPECTED} after ~9 minutes."
           exit 1
