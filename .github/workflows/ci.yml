@@ -13,8 +13,12 @@ on:
     paths:
       - "xrpl_camp/**"
       - "tests/**"
+      - "fuzz/**"
       - "pyproject.toml"
+      - "uv.lock"
       - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
       - "bin/**"
       - "scripts/**"
       - ".github/workflows/**"
@@ -39,13 +43,14 @@ concurrency:
 # org/repo "default_workflow_permissions" setting, which could change
 # without this file noticing. This is also the one workflow in the domain
 # that runs against pull_request (potentially exercising fork contributions).
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     strategy:
       matrix:
         # 3.13 is what the project is actually developed on; an earlier
@@ -59,9 +64,11 @@ jobs:
       COVERAGE_LEG: ${{ matrix.python-version == '3.11' && (github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
 
@@ -72,7 +79,7 @@ jobs:
       # runs on the Python 3.12 cell only.
       - name: Set up Node for the Atlas check
         if: matrix.python-version == '3.12'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -81,10 +88,10 @@ jobs:
         run: npx --yes @dogfood-lab/atlas@1.28.0 check
 
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --frozen --dev --group ci
 
       - name: Dependency vulnerability scan
-        run: uv run --with pip-audit pip-audit
+        run: uv run --no-sync pip-audit --strict .
 
       - name: Verify (lint + test + build + smoke)
         id: tests
@@ -188,16 +195,20 @@ jobs:
   canary:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
 
       - run: uv python install 3.12
 
-      - run: uv sync
+      - run: uv sync --frozen
 
       - name: CLI smoke
         run: |
@@ -212,10 +223,14 @@ jobs:
   npm-check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -223,7 +238,10 @@ jobs:
         run: node -c bin/xrpl-camp.js
 
       - name: Install npm dependencies (resolves @mcptoolshop/npm-launcher)
-        run: npm install
+        run: npm ci
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
 
       - name: Packaging dry run
         run: npm pack --dry-run

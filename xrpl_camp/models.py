@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import math
 import os
 import sys
 import tempfile
@@ -585,16 +586,21 @@ _SESSION_KEYS = frozenset({
 
 
 def _as_int(value: object, default: int = 0) -> int:
+    if isinstance(value, bool):
+        return default
     try:
         return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
 def _as_float(value: object, default: float = 0.0) -> float:
+    if isinstance(value, bool):
+        return default
     try:
-        return float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+        val = float(value)  # type: ignore[arg-type]
+        return val if math.isfinite(val) else default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -660,7 +666,7 @@ class LedgerEntry:
     @classmethod
     def from_dict(cls, raw: dict) -> LedgerEntry | None:
         lesson = raw.get("lesson")
-        if not isinstance(lesson, int):
+        if not isinstance(lesson, int) or isinstance(lesson, bool):
             return None
         return cls(
             lesson=lesson,
@@ -740,7 +746,7 @@ class LessonProgress:
     @classmethod
     def from_dict(cls, raw: dict) -> LessonProgress | None:
         lesson = raw.get("lesson")
-        if not isinstance(lesson, int):
+        if not isinstance(lesson, int) or isinstance(lesson, bool):
             return None
         duration = _as_float(raw.get("duration_seconds"))
         return cls(
@@ -1107,7 +1113,10 @@ class Session:
         session = cls(
             started_at=str(data.get("started_at", "") or ""),
             wallet_address=str(data.get("wallet_address", "") or ""),
-            completed_lessons=[n for n in completed if isinstance(n, int)],
+            completed_lessons=[
+                n for n in completed
+                if isinstance(n, int) and not isinstance(n, bool)
+            ],
             txids={str(k): str(v) for k, v in txids.items()},
             # Unknown top-level keys are carried, not destroyed: an older
             # build writing over a newer file used to discard them silently.

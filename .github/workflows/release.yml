@@ -38,6 +38,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   npm-publish:
     runs-on: ubuntu-latest
@@ -53,23 +55,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Node 24 LTS bundles npm >= 11.5 natively, which is required for OIDC
+      # trusted-publishing auth without running an unpinned `npm install npm@latest`.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
 
-      # Node 22 bundles npm 10.9, which signs provenance but CANNOT negotiate
-      # the OIDC auth path -- the publish PUT returns a misleading 404 that
-      # reads like "package not found" rather than "auth failed". npm >= 11.5
-      # is required. Installing in place (`npm i -g npm@latest`) races the
-      # bundled arborist and breaks the toolchain, so this installs into a
-      # sandbox and shadows it on PATH instead.
-      - name: Install npm >= 11.5 for OIDC
+      - name: Strip _authToken from npmrc so OIDC can exchange
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.npm-cli-sandbox"
-          npm install --prefix "$HOME/.npm-cli-sandbox" npm@latest
-          echo "$HOME/.npm-cli-sandbox/node_modules/.bin" >> "$GITHUB_PATH"
+          unset NODE_AUTH_TOKEN
+          for rc in "${NPM_CONFIG_USERCONFIG:-}" "$HOME/.npmrc" .npmrc; do
+            if [ -n "$rc" ] && [ -f "$rc" ]; then
+              sed -i '/_authToken/d' "$rc"
+            fi
+          done
 
       - name: Confirm the npm in use can do OIDC
         run: |
@@ -118,15 +121,15 @@ jobs:
           # v1.6.1 was published from a run that went red: a wait that erred
           # must never fall through to `npm publish`.
           for attempt in $(seq 1 40); do
-            COUNT=$(gh release view "$TAG" --json assets \
-              --jq '[.assets[] | select(.name | startswith("xrpl-camp-"))] | length' \
+            COUNT=$(gh release view "$TAG" --json isDraft,assets \
+              --jq 'if .isDraft == false then ([.assets[] | select(.name | startswith("xrpl-camp-"))] | length) else 0 end' \
               2>/dev/null || echo 0)
             if [ "${COUNT:-0}" -ge 3 ]; then
-              echo "Release $TAG has $COUNT binaries. Proceeding."
+              echo "Published release $TAG has $COUNT binaries. Proceeding."
               echo "ready=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "Attempt ${attempt}/40: $TAG has ${COUNT:-0} binaries, waiting 30s..."
+            echo "Attempt ${attempt}/40: $TAG has ${COUNT:-0} published binaries, waiting 30s..."
             sleep 30
           done
           echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -136,7 +139,7 @@ jobs:
 
       - name: Install the launcher's dependencies
         if: steps.wait_binaries.outputs.ready == 'true'
-        run: npm install
+        run: npm ci
 
       - name: Publish to npm (OIDC trusted publishing, no token)
         id: publish

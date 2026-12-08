@@ -982,6 +982,9 @@ def proof_verify(
 
     valid, message = verify_proof_pack(pack)
 
+    lessons_val = pack.get("lessons")
+    lessons_count = len(lessons_val) if isinstance(lessons_val, list) else 0
+
     if json_output:
         result = {
             "valid": valid,
@@ -991,7 +994,7 @@ def proof_verify(
             "schema": pack.get("schema", ""),
             "address": pack.get("address", ""),
             "network": pack.get("network", ""),
-            "lessons_completed": len(pack.get("lessons", [])),
+            "lessons_completed": lessons_count,
             "tool_version": pack.get("tool_version", ""),
             "sha256": pack.get("sha256", ""),
             "message": message,
@@ -1020,7 +1023,7 @@ def proof_verify(
         console.print(f"  [bold]Schema:[/bold]   {escape(str(pack.get('schema', 'unknown')))}")
         console.print(f"  [bold]Address:[/bold]  {escape(str(pack.get('address', 'unknown')))}")
         console.print(f"  [bold]Network:[/bold]  {escape(str(pack.get('network', 'unknown')))}")
-        console.print(f"  [bold]Lessons:[/bold]  {len(pack.get('lessons', []))}")
+        console.print(f"  [bold]Lessons:[/bold]  {lessons_count}")
         console.print(f"  [bold]SHA-256:[/bold]  {escape(str(pack.get('sha256', 'none')))}")
         console.print()
 

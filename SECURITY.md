@@ -90,14 +90,28 @@ there are no long-term support branches.
 
 | Version | Supported |
 |---------|-----------|
-| 1.4.x   | Yes |
-| < 1.4   | No — upgrade |
+| 1.6.x   | Yes |
+| < 1.6   | No — upgrade |
 
 ## Reporting
 
-If you find a security issue, please open a GitHub issue at
-<https://github.com/mcp-tool-shop-org/xrpl-camp/issues> or email
-64996768+mcp-tool-shop@users.noreply.github.com.
+If you find a security issue, please use GitHub's private vulnerability reporting:
+[Report a vulnerability](https://github.com/mcp-tool-shop-org/xrpl-camp/security/advisories/new)
+or email **64996768+mcp-tool-shop@users.noreply.github.com**.
 
-Because this tool is Testnet-only and holds no funds of value, there is no embargo process. A
-public issue is fine and usually faster.
+Include:
+- a description of the issue;
+- steps to reproduce;
+- the version affected;
+- the potential impact.
+
+### Response timeline
+
+| Action | Target |
+|--------|--------|
+| Acknowledge report | 48 hours |
+| Assess severity | 7 days |
+| Release fix / coordinated disclosure | 30 days target (90 days max SLA) |
+
+For public non-sensitive bug reports, you can also open a GitHub issue at
+<https://github.com/mcp-tool-shop-org/xrpl-camp/issues>.

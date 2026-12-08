@@ -39,6 +39,7 @@ answered, not that the wire failed.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import random
 import re
@@ -503,7 +504,10 @@ def network_label_for_url(url: str | None = None) -> str:
     guidance depends on that record being right.
     """
     raw = (url or get_rpc_url()).strip()
-    host = (urlsplit(raw).hostname or "").lower().rstrip(".")
+    try:
+        host = (urlsplit(raw).hostname or "").lower().rstrip(".")
+    except ValueError:
+        host = ""
     if not host:
         # No scheme means urlsplit finds no host; fall back to the raw text so
         # the label is still traceable rather than silently empty.
@@ -642,7 +646,8 @@ def _retry_after(exc: BaseException) -> float:
     except (AttributeError, TypeError):
         return 0.0
     try:
-        return max(0.0, float(str(raw).strip()))
+        val = float(str(raw).strip())
+        return max(0.0, val) if math.isfinite(val) else 0.0
     except (TypeError, ValueError):
         return 0.0
 
@@ -933,9 +938,11 @@ def _server_state(url: str) -> dict | None:
 
 
 def _int_or_none(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
     try:
         return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -2077,7 +2084,7 @@ def lookup_tx(
             # Memo decoding lives INSIDE the guard and cannot raise: a binary
             # memo on a stranger's transaction must not read as "lookup failed".
             "memo": _decode_memos(fields.get("Memos", result.get("Memos", []))),
-            "ledger_index": int(result.get("ledger_index", 0) or 0),
+            "ledger_index": _int_or_none(result.get("ledger_index", 0)) or 0,
             "result": str(meta.get("TransactionResult", "") or ""),
             "validated": validated,
             "close_time_iso": str(result.get("close_time_iso", "") or ""),
@@ -2712,7 +2719,10 @@ def _minted_nftoken_id(result: dict) -> str:
         found: set[str] = set()
         if not isinstance(container, dict):
             return found
-        for token in container.get("NFTokens", []) or []:
+        tokens = container.get("NFTokens", [])
+        if not isinstance(tokens, list):
+            return found
+        for token in tokens:
             if not isinstance(token, dict):
                 continue
             inner = token.get("NFToken")
@@ -2720,7 +2730,10 @@ def _minted_nftoken_id(result: dict) -> str:
                 found.add(str(inner["NFTokenID"]))
         return found
 
-    for node in meta.get("AffectedNodes", []) or []:
+    affected = meta.get("AffectedNodes", [])
+    if not isinstance(affected, list):
+        return ""
+    for node in affected:
         if not isinstance(node, dict):
             continue
         for kind in ("CreatedNode", "ModifiedNode"):

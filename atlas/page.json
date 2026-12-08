@@ -6,6 +6,18 @@
   ],
   "breaks": [
     {
+      "doors": 3,
+      "importedBy": [
+        "fuzz"
+      ],
+      "importedByTests": [
+        "tests"
+      ],
+      "kind": "part",
+      "name": "xrpl_camp",
+      "partLabel": "xrpl_camp"
+    },
+    {
       "doors": 4,
       "importedBy": [],
       "importedByTests": [
@@ -16,29 +28,29 @@
       "partLabel": "scripts"
     },
     {
-      "doors": 3,
-      "importedBy": [],
-      "importedByTests": [
-        "tests"
-      ],
-      "kind": "part",
-      "name": "xrpl_camp",
-      "partLabel": "xrpl_camp"
-    },
-    {
       "doors": 2,
       "importedBy": [],
       "importedByTests": [],
       "kind": "part",
       "name": "bin",
       "partLabel": "bin"
+    },
+    {
+      "doors": 1,
+      "importedBy": [],
+      "importedByTests": [
+        "tests"
+      ],
+      "kind": "part",
+      "name": "fuzz",
+      "partLabel": "fuzz"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 7,
       "assigned": 0,
-      "changed": 11,
+      "changed": 16,
       "moved": 0,
       "parts": 5,
       "removed": 0,
@@ -46,16 +58,75 @@
     },
     "items": [
       {
+        "kind": "import-added",
+        "sentence": "fuzz now imports xrpl_camp.",
+        "subjects": [
+          "fuzz",
+          "xrpl_camp"
+        ]
+      },
+      {
+        "kind": "import-added",
+        "sentence": "tests now imports fuzz.",
+        "subjects": [
+          "tests",
+          "fuzz"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI's push trigger now also names `Dockerfile`, `fuzz/**`, `package-lock.json` and `uv.lock`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also checks fuzz/.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "fuzz/"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Publish now also checks uv.lock.",
+        "subjects": [
+          ".github/workflows/publish.yml",
+          "uv.lock"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "And 1 more change to a door.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": "bin/xrpl-camp.js is now also read by package-lock.json.",
+        "subjects": [
+          "bin/xrpl-camp.js",
+          "package-lock.json"
+        ]
+      },
+      {
+        "kind": "part",
+        "sentence": "fuzz is a new part, drawn from `fuzz/**`.",
+        "subjects": [
+          "fuzz"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-11-13; 2 files added and 11 changed content.",
+        "sentence": "7 files added and 16 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "f76a5949ef34e1d76d8e6603297fa9969c741650",
-      "generatedAt": "2026-11-13T13:43:42.816Z"
+      "commit": "e6d79871bcc70226203ed818d978bb9ac5dade64",
+      "generatedAt": "2026-12-05T18:47:28.921Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -109,19 +180,20 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "e6d79871bcc70226203ed818d978bb9ac5dade64",
+  "commit": "8a3125b54e081a79918e63e3369fb85b2869f3e8",
   "defaultBranch": "main",
-  "derived": "7 parts, mostly Python (42 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 4 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.",
+  "derived": "8 parts, mostly Python (44 files), shell (29), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 5 parts. It publishes to npm and PyPI, and a container image. It deploys a site to GitHub Pages. People run xrpl-camp.",
   "doors": [
     {
       "checks": [
         "bin/xrpl-camp.js",
         "xrpl_camp/",
+        "fuzz/",
         "scripts/",
         "tests/"
       ],
-      "checksCount": 4,
-      "checksMore": 30,
+      "checksCount": 5,
+      "checksMore": 32,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [],
@@ -134,6 +206,11 @@
           "files": 1
         },
         {
+          "boundary": "fuzz",
+          "depth": 0,
+          "files": 1
+        },
+        {
           "boundary": "scripts",
           "depth": 0,
           "files": 3
@@ -141,7 +218,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 30
+          "files": 31
         },
         {
           "boundary": "xrpl_camp",
@@ -161,7 +238,7 @@
       "stages": [],
       "triggers": [
         "on a pull request",
-        "on a push touching 12 paths",
+        "on a push touching 16 paths",
         "or by hand"
       ]
     },
@@ -175,15 +252,15 @@
           "builds": [
             "xrpl_camp/__main__.py"
           ],
-          "checks": [
-            "xrpl_camp/"
-          ],
+          "checks": [],
           "checksMore": 0,
           "lead": "on a tag push",
           "packs": [
             "LICENSE",
             "README.md",
-            "pyproject.toml"
+            "pyproject.toml",
+            "uv.lock",
+            "xrpl_camp/"
           ],
           "runs": [
             "docker-entrypoint.sh",
@@ -203,7 +280,7 @@
         {
           "boundary": "root",
           "depth": 0,
-          "files": 4
+          "files": 5
         },
         {
           "boundary": "scripts",
@@ -328,6 +405,29 @@
       "checks": [],
       "checksCount": 0,
       "checksMore": 0,
+      "file": ".github/workflows/scorecard.yml",
+      "id": ".github/workflows/scorecard.yml",
+      "landings": [],
+      "name": "OpenSSF Scorecard",
+      "pushes": false,
+      "reach": [],
+      "runs": [],
+      "runsCount": 0,
+      "runsMore": 0,
+      "sends": [
+        "uploads a SARIF report to code scanning"
+      ],
+      "stages": [],
+      "triggers": [
+        "on a `branch_protection_rule` event",
+        "on a schedule (`23 9 * * 2`), Tuesday at 09:23 UTC",
+        "or by hand"
+      ]
+    },
+    {
+      "checks": [],
+      "checksCount": 0,
+      "checksMore": 0,
       "file": "package.json",
       "id": "package.json#xrpl-camp",
       "kind": "command",
@@ -380,7 +480,13 @@
   "duplicates": [],
   "duplicatesLead": null,
   "duplicatesNote": [],
-  "edges": [],
+  "edges": [
+    {
+      "from": "fuzz",
+      "fromTests": false,
+      "to": "xrpl_camp"
+    }
+  ],
   "engine": "1.28.0",
   "generated": [
     {
@@ -390,7 +496,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-05T18:47:28.921Z",
+  "generatedAt": "2026-12-08T18:53:26.664Z",
   "limits": [
     "1 import could not be resolved: `xrpl_camp/cli.py` imports a path built at run time.",
     "6 reads use paths built at run time and are not named here.",
@@ -403,13 +509,14 @@
   "partLabels": {
     ".github": ".github",
     "bin": "bin",
+    "fuzz": "fuzz",
     "root": "the repository root",
     "scripts": "scripts",
     "site": "the site",
     "tests": "tests",
     "xrpl_camp": "xrpl_camp"
   },
-  "parts": 7,
+  "parts": 8,
   "readers": [],
   "repo": "mcp-tool-shop-org/xrpl-camp",
   "sequences": [],
@@ -422,10 +529,10 @@
   "startReason": "This path follows xrpl-camp (a command people run, from pyproject.toml) from its entry, since CI only checks code.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 38,
+  "testFiles": 39,
   "testedBy": {
     "bin": 0,
-    "xrpl_camp": 27
+    "xrpl_camp": 28
   },
   "testedCodeParts": 2,
   "unnamedWrites": 0,

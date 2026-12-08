@@ -716,7 +716,10 @@ def check_endpoint() -> CampError | None:
     learner overrode the gates), or a CampError to fail the lesson with.
     """
     url = transport.get_rpc_url()
-    host = (urlparse(url).hostname or "").lower()
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        host = ""
     known_test_host = host in TESTNET_HOSTS or host.endswith(".rippletest.net")
     overridden = _endpoint_override_allowed()
 
@@ -879,7 +882,15 @@ def validate_memo(memo: str, secrets: Iterable[str] = ()) -> CampError | None:
     straight through. Now the text is scanned for base58 runs wherever they sit
     and each one is put to a real seed test.
     """
-    encoded = memo.encode("utf-8")
+    try:
+        encoded = memo.encode("utf-8")
+    except UnicodeEncodeError:
+        return CampError(
+            code="MEMO_INVALID",
+            message="That message contains invalid Unicode characters and cannot be sent.",
+            hint="Type plain text without unpaired surrogate characters and try again.",
+            exit_code=EXIT_USER,
+        )
     if len(encoded) > MEMO_MAX_BYTES:
         return memo_too_long_error(len(encoded), MEMO_MAX_BYTES)
     for secret in secrets:

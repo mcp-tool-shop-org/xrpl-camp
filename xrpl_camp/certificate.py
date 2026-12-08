@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from datetime import UTC, datetime
@@ -442,8 +443,11 @@ def _first_anchored_entry(cert: dict) -> dict:
 def _format_duration(seconds: float) -> str:
     """`seconds` as a short human phrase, e.g. "24 minutes", "1h 12m"."""
     try:
-        total = int(round(float(seconds)))
-    except (TypeError, ValueError):
+        val = float(seconds)
+        if not math.isfinite(val):
+            return ""
+        total = int(round(val))
+    except (TypeError, ValueError, OverflowError):
         return ""
     if total <= 0:
         return ""
