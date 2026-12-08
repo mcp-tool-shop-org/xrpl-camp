@@ -14,6 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://mcp-tool-shop-org.github.io/xrpl-camp/"><img src="https://img.shields.io/badge/Landing_Page-live-blue" alt="Landing Page"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/mcp-tool-shop-org/xrpl-camp"><img src="https://api.scorecard.dev/projects/github.com/mcp-tool-shop-org/xrpl-camp/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/17800"><img src="https://www.bestpractices.dev/projects/17800/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 Learn the XRP Ledger in one sitting. No accounts. No real money. Just you and the ledger.
