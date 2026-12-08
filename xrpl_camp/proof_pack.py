@@ -281,7 +281,7 @@ def generate_proof_pack(session: Session) -> dict:
         content_hash = hashlib.sha256(
             canonical_json(_sealed_content(content)).encode("utf-8"),
         ).hexdigest()
-    except (TypeError, ValueError, UnicodeError) as e:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as e:
         raise PackGenerationError(str(e)) from e
     content["sha256"] = f"sha256:{content_hash}"
 
@@ -359,7 +359,7 @@ def verify_proof_pack(pack: object) -> tuple[bool, str]:
         return False, "Proof pack must be a JSON object."
 
     stored_hash = pack.get("sha256", "")
-    if not stored_hash:
+    if not isinstance(stored_hash, str) or not stored_hash:
         return False, "No sha256 field in proof pack."
 
     # Recompute: drop the unsealed fields, canonical-serialize, hash
@@ -367,7 +367,7 @@ def verify_proof_pack(pack: object) -> tuple[bool, str]:
         computed = hashlib.sha256(
             canonical_json(_sealed_content(pack)).encode("utf-8"),
         ).hexdigest()
-    except (TypeError, ValueError, UnicodeError) as e:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as e:
         return False, f"Could not canonicalize proof pack content: {e}"
 
     expected = f"sha256:{computed}"
@@ -626,7 +626,7 @@ def online_lookup_plan(pack: object) -> list[dict]:
         recorded = entry.get("ledger_index", 0)
         try:
             recorded_index = int(recorded or 0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             recorded_index = 0
         if not txid:
             checkable, reason = False, "this lesson records no transaction"
@@ -804,7 +804,7 @@ def classify_lesson_online(
     checks["exists"] = True
     try:
         result["ledger_index_seen"] = int(live.get("ledger_index", 0) or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         result["ledger_index_seen"] = 0
 
     problems: list[str] = []
@@ -859,7 +859,7 @@ def classify_lesson_online(
         if claimed_index:
             try:
                 provenance_ok = int(claimed_index) == result["ledger_index_seen"]
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 provenance_ok = False
             if not provenance_ok:
                 problems.append(
@@ -1024,14 +1024,27 @@ def apply_attestation_warnings(pack: dict, results: list) -> dict:
     to protect.
     """
     by_lesson = {}
-    for entry in pack.get("lessons", []):
-        if isinstance(entry, dict):
-            by_lesson[entry.get("lesson")] = entry
+    lessons = pack.get("lessons", [])
+    if isinstance(lessons, list):
+        for entry in lessons:
+            if not isinstance(entry, dict):
+                continue
+            key = entry.get("lesson")
+            try:
+                hash(key)
+            except TypeError:
+                continue
+            by_lesson[key] = entry
 
     for r in results or []:
         if not isinstance(r, dict):
             continue
-        entry = by_lesson.get(r.get("lesson"))
+        key = r.get("lesson")
+        try:
+            hash(key)
+        except TypeError:
+            continue
+        entry = by_lesson.get(key)
         if entry is None:
             continue
         entry.pop("attestation_warning", None)
@@ -1050,7 +1063,7 @@ def apply_attestation_warnings(pack: dict, results: list) -> dict:
         content_hash = hashlib.sha256(
             canonical_json(_sealed_content(pack)).encode("utf-8"),
         ).hexdigest()
-    except (TypeError, ValueError, UnicodeError) as e:
+    except (TypeError, ValueError, UnicodeError, RecursionError) as e:
         raise PackGenerationError(str(e)) from e
     pack["sha256"] = f"sha256:{content_hash}"
     return pack

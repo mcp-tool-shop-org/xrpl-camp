@@ -58,6 +58,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   # Asset naming convention (locked):
   #   xrpl-camp-<version>-<os>-<arch>[.exe]
@@ -117,8 +119,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.11.18"
 
@@ -176,30 +180,87 @@ jobs:
           name: binary-${{ matrix.target }}
           path: dist/${{ env.ASSET_NAME }}
 
-  github-release:
-    needs: build-binaries
+  build-python:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Build and verify sdist + wheel
+        run: |
+          uv sync --frozen --group ci
+          uv build --out-dir dist
+          uv run --no-sync twine check --strict dist/*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: dist/
+
+  github-release:
+    needs: [build-binaries, build-python]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: binary-*
           path: artifacts
           merge-multiple: true
 
-      - name: Generate checksums
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e838389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Generate checksums and sign release artifacts with keyless Cosign
         shell: bash
         run: |
+          set -euo pipefail
           VERSION=${GITHUB_REF_NAME#v}
-          cd artifacts
-          sha256sum * > "checksums-${VERSION}.txt"
-          cat "checksums-${VERSION}.txt"
+          (cd artifacts && sha256sum * > "checksums-${VERSION}.txt" && cat "checksums-${VERSION}.txt")
+          for f in artifacts/*; do
+            [ -f "$f" ] || continue
+            case "$f" in *.sigstore.json) continue ;; esac
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
 
-      - uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          files: artifacts/*
+          subject-path: "artifacts/*"
+
+      - name: Stage draft GitHub Release and upload signed assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            IS_DRAFT="$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq '.isDraft')"
+            if [ "$IS_DRAFT" != "true" ]; then
+              echo "::error::Immutable release ${GITHUB_REF_NAME} is already published; refusing to mutate it."
+              exit 1
+            fi
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --draft \
+              --verify-tag \
+              --title "xrpl-camp ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
+          gh release upload "${GITHUB_REF_NAME}" artifacts/* --clobber
 
   # PyPI's Trusted Publisher registration (on PyPI's own project management
   # page -- not visible from GitHub, and not checkable with `gh`'s read-only
@@ -224,7 +285,7 @@ jobs:
   # Publisher registration this domain cannot create -- flagged for the
   # coordinator/Director, not added here.
   publish-pypi:
-    needs: github-release
+    needs: [build-binaries, build-python, github-release]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -234,17 +295,13 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: "3.12"
+          persist-credentials: false
 
-      - name: Install build tools
-        run: pip install build
-
-      - name: Build package
-        run: python -m build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -297,8 +354,26 @@ jobs:
   # Deliberately does NOT gate the release: a container failure should not
   # fail a release whose PyPI and binary artifacts are already good. The
   # release-outcome job below reports it either way.
+  publish-release:
+    needs: [github-release, publish-pypi]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Publish draft GitHub Release (seal immutable release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          IS_DRAFT="$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq '.isDraft')"
+          if [ "$IS_DRAFT" = "true" ]; then
+            gh release edit "${GITHUB_REF_NAME}" --draft=false
+          fi
+
   docker:
-    needs: github-release
+    needs: publish-release
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -307,15 +382,17 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -340,21 +417,22 @@ jobs:
 
   release-outcome:
     name: Verify release outcome is consistent
-    needs: [build-binaries, github-release, publish-pypi, docker]
+    needs: [build-binaries, build-python, github-release, publish-pypi, publish-release, docker]
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
+    permissions: {}
     steps:
       - name: Check that GitHub Release and PyPI publish agree
         run: |
-          echo "build-binaries: ${{ needs.build-binaries.result }}"
-          echo "github-release: ${{ needs.github-release.result }}"
-          echo "publish-pypi:   ${{ needs.publish-pypi.result }}"
-          echo "docker:         ${{ needs.docker.result }}"
+          echo "build-binaries:  ${{ needs.build-binaries.result }}"
+          echo "build-python:    ${{ needs.build-python.result }}"
+          echo "github-release:  ${{ needs.github-release.result }}"
+          echo "publish-pypi:    ${{ needs.publish-pypi.result }}"
+          echo "publish-release: ${{ needs.publish-release.result }}"
+          echo "docker:          ${{ needs.docker.result }}"
 
-          if [ "${{ needs.github-release.result }}" = "success" ] && [ "${{ needs.publish-pypi.result }}" != "success" ]; then
+          if [ "${{ needs.publish-release.result }}" = "success" ] && [ "${{ needs.publish-pypi.result }}" != "success" ]; then
             echo "::error::Release is INCONSISTENT for ${GITHUB_REF_NAME}: a GitHub Release was published, but publish-pypi did not succeed (result: ${{ needs.publish-pypi.result }}). PyPI does not have this release. Do not re-dispatch this workflow against the same tag -- check the Actions tab for an in-flight run first, then use 'Re-run failed jobs' rather than a fresh dispatch (see the concurrency comment near the top of this file)."
             exit 1
           fi

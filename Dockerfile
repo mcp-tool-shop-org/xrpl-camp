@@ -15,7 +15,9 @@
 # Testnet only, like every other way of running this. No real money is
 # reachable from inside here.
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /bin/uv
 
 # OCI metadata so the package page on ghcr says what this is.
 LABEL org.opencontainers.image.title="XRPL Camp"
@@ -29,15 +31,17 @@ LABEL org.opencontainers.image.licenses="MIT"
 # the failure the health pass fixed on Windows consoles.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONIOENCODING=utf-8 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /src
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY xrpl_camp/ ./xrpl_camp/
 
-RUN pip install --no-cache-dir . \
-    && find /usr/local -name '__pycache__' -type d -prune -exec rm -rf {} + \
-    && rm -rf /src
+RUN uv sync --frozen --no-dev --no-editable --no-cache \
+    && find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
+    && rm -rf /src /bin/uv
 
 # A learner's seed should not be written by root, and a workshop laptop should
 # not end up with root-owned files in the folder they mounted.
