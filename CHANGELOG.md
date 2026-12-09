@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.2] - 2026-12-08
+
+- chore(security): harden for OpenSSF Scorecard & Best Practices (SHA-pinned GitHub Actions, Dependabot, `CONTRIBUTING.md`, `SECURITY.md`, Dockerfile/transport/proof-pack hardening, and OpenSSF Best Practices badge) (#51, #52, #53)
+- test(fuzz): add fuzz harness and corpus regression tests (`fuzz/fuzz_xrpl_camp.py`, `tests/test_fuzz_corpus.py`) (#52)
+- ci(release): gate npm publish on binary wait readiness, widen npm verify backoff, and make publish idempotent (#50)
+- fix(security): clear HIGH npm advisories in `site/` lockfile and update Atlas map (`1.28.0`) (#48, #49)
+
 ## [1.6.1] - 2026-12-01
 
 - feat(cli): add verified boolean to proof verify --json (#42) (#45)
